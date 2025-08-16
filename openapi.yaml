@@ -1,0 +1,495 @@
+openapi: 3.0.0
+info:
+  version: '1'
+  title: 'Dot Eats'
+  description: 'API для заказа блюд через приложение'
+paths:
+  /orders:
+    post:
+      tags:
+        - Работа с заказами
+      summary: Оформить заказ
+      description: Создаёт заказ из указанной корзины.
+      operationId: addOrder
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddOrderRequest'
+      responses:
+        '200':
+          description: Заказ успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddOrderResponse'
+        '400':
+          description: Неверный запрос, например, отсутствует идентификатор корзины
+        '403':
+          description: Неверный токен авторизации
+        '500':
+          description: Внутренняя ошибка сервера
+  /orders/{orderId}/state:        
+    get:
+      tags: 
+        - Работа с заказами
+      summary: Получить статус заказа
+      description: Получает статус заказа
+      operationId: getOrderState
+      parameters:
+        - in: path
+          name: orderId
+          required: true
+          description: Идентификатор заказа UID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Статус заказа найден
+          content:
+            application/json:
+             schema:
+                 type: string
+                 description: Статус заказа
+                 enum:
+                 - Готов к оплате
+                 - Оплачен
+                 - Принят в производство
+                 - Выполнен
+                 - Выдан
+                 - Отменён
+        '401':
+          description: Неавторизован, пользователь не аутентифицирован
+        '404':
+          description: Корзина не найдена
+        '500':
+          description: Внутренняя ошибка сервера  
+  /orders/{orderId}/repeat:
+    post:
+      tags:
+        - Работа с заказами
+      summary: Повторить заказа
+      description: Повторяет уже существующий заказ
+      operationId: repeatOrder
+      parameters:
+       - name: orderId
+         in: path
+         required: true
+         description: Идентификатор заказа UID
+         schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+           schema:
+                $ref: '#/components/schemas/AddOrderResponse'
+      responses:
+        '200':
+          description: Заказ успешно создан
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddOrderResponse'
+        '400':
+          description: Неверный запрос, например, отсутствует идентификатор корзины
+        '403':
+          description: Неверный токен авторизации
+        '500':
+          description: Внутренняя ошибка сервера
+  /auth/login:
+    post:
+      tags: 
+        - Технические методы
+      summary: Аутентификация пользователя
+      description: Позволяет пользователю войти в систему, используя логин и пароль.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - username
+                - password
+              properties:
+                username:
+                  type: string
+                  description: Имя пользователя
+                password:
+                  type: string
+                  format: password
+                  description: Пароль пользователя
+      responses:
+        '200':
+          description: Успешная аутентификация
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  token:
+                    type: string
+                    format: JWT
+                    description: Токен доступа
+                    example: eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkhhcnJ5IFBvdHRlciIsImlhdCI6MTUxNjIzOTAyMn0.Jkr1iBrO9-cr7uZRYhvE8BuSXIfuPnQWuZBNBE60t14
+        '401':
+          description: Неверные учетные данные
+        '500':
+          description: Внутренняя ошибка сервера
+  /dishes:
+    get:
+      tags: 
+        - Просмотр блюд
+      security:
+        - bearerAuth: []
+      summary: Получение списка блюд
+      parameters:
+        - in: query
+          name: cusine
+          schema:
+            type: string
+            enum:
+              - russian
+              - italian
+              - georgian
+              - asian
+          description: Фильтр по типу кухни
+        - in: query
+          name: category
+          schema:
+            type: string
+            enum:
+              - starter
+              - mainCourse
+              - dessert
+              - soup
+              - salad
+              - sideDish
+              - beverage
+          description: Фильтр по категории блюда
+        - in: query
+          name: rating
+          schema:
+            type: string
+            enum: 
+              - Превосходно
+              - Выше Ожидаемого
+              - Удовлетворительно
+              - Слабо
+              - Отвратительно
+              - Тролль
+          description: Фильтр по рейтингу блюда
+        - in: query
+          name: price_min
+          schema:
+            type: number
+          description: Минимальная цена блюда
+        - in: query
+          name: price_max
+          schema:
+            type: number
+          description: Максимальная цена блюда
+        - in: query
+          name: page
+          schema:
+            type: integer
+            default: 1
+          description: Номер страницы для пагинации
+        - in: query
+          name: pageSize
+          schema:
+            type: integer
+            default: 10
+          description: Количество блюд на странице
+
+      responses:
+        '200':
+          description: Список блюд
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total:
+                    type: integer
+                    description: Общее количество блюд, соответствующих фильтрам
+                  dishes:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Dish'
+                  page:
+                    type: integer
+                    description: Текущая страница
+                  pageSize:
+                    type: integer
+                    description: Количество блюд на странице
+  /dishes/{dishId}:
+    get:
+      tags: 
+       - Просмотр блюд
+      security:
+        - bearerAuth: []
+      summary: Получение деталей блюда
+      parameters:
+        - name: dishId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Детали блюда
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DishExtended'
+  /cart/items:
+    post:
+      tags: 
+        - Работа с заказом и корзиной
+      summary: Добавление блюда в корзину
+      description: Добавляет указанное блюдо в корзину пользователя.
+      operationId: addItemToCart
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AddItemRequest'
+      responses:
+        '201':
+          description: Блюдо успешно добавлено в корзину
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AddItemResponse'
+        '400':
+          description: Неверный запрос, например, отсутствует идентификатор блюда или количество
+        '401':
+          description: Пользователь не авторизован
+        '500':
+          description: Внутренняя ошибка сервера
+    get:
+      tags: 
+        - Работа с заказом и корзиной
+      summary: Получение товаров в корзине
+      description: Возвращает список товаров, находящихся в корзине пользователя.
+      operationId: getCartItems
+      responses:
+        '200':
+          description: Список товаров в корзине
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CartItemsResponse'
+        '401':
+          description: Неавторизован, пользователь не аутентифицирован
+        '404':
+          description: Корзина не найдена
+        '500':
+          description: Внутренняя ошибка сервера
+  /cart/items/{itemId}:
+    put:
+      tags: 
+        - Работа с заказом и корзиной
+      summary: Редактирование позиции в корзине
+      description: Обновляет количество указанного блюда в корзине пользователя.
+      operationId: updateCartItem
+      parameters:
+        - name: itemId
+          in: path
+          required: true
+          description: Уникальный идентификатор блюда
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateItemRequest'
+      responses:
+        '200':
+          description: Информация о блюде успешно обновлена
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UpdateItemResponse'
+        '400':
+          description: Неверный запрос, например, отсутствует количество
+        '401':
+          description: Пользователь не авторизован
+        '404':
+          description: Блюдо не найдено в корзине
+        '500':
+          description: Внутренняя ошибка сервера
+      
+ 
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    OrderType:
+      type: string
+      description: Тип заказа
+      enum:
+        - На вынос
+        - В зале
+    AddItemRequest:
+      type: object
+      required:
+        - dishId
+        - quantity
+      properties:
+        dishId:
+          type: string
+          description: Уникальный идентификатор блюда
+        quantity:
+          type: integer
+          description: Количество добавляемых блюд
+
+    AddItemResponse:
+      type: object
+      properties:
+        itemId:
+          type: string
+          description: Идентификтаор позиции заказа в корине 
+        message:
+          type: string
+          description: Сообщение о результате добавления позиции
+        cartTotal:
+          type: integer
+          description: Общее количество блюд в корзине
+    CartItemsResponse:
+      type: object
+      properties:
+        userId:
+          type: string
+          description: Уникальный идентификатор пользователя
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartItem'
+        totalPrice:
+          type: number
+          format: float
+          description: Общая стоимость всех товаров в корзине
+    CartItem:
+      type: object
+      properties:
+        itemId:
+          type: string
+          description: Уникальный идентификатор позиции заказа в корзине
+        name:
+          type: string
+          description: Название товара
+        quantity:
+          type: integer
+          description: Количество товара в корзине
+        price:
+          type: number
+          format: float
+          description: Цена за единицу товара
+    UpdateItemRequest:
+      type: object
+      required:
+        - quantity
+      properties:
+        quantity:
+          type: integer
+          description: Новое количество блюд
+
+    UpdateItemResponse:
+      type: object
+      properties:
+        message:
+          type: string
+          description: Сообщение о результате обновления
+        updatedItem:
+          $ref: '#/components/schemas/CartItem'
+    Dish:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        imageLink:
+          type: string
+          format: url
+          example: https://static.wikia.nocookie.net/harrypotter/images/c/c5/Pumpkin_Juice_WWHP.jpg/revision/latest/scale-to-width-down/1000?cb=20110529053444
+    
+    DishExtended:
+      allOf:
+        - $ref: '#/components/schemas/Dish'
+        - type: object
+          properties:
+            description:
+              type: string
+            cusine: 
+              type: string
+              enum:
+                - russian
+                - italian
+                - georgian
+                - asian
+            category:
+              type: string
+              enum:
+                - starter
+                - mainCourse
+                - dessert
+                - soup
+                - salad
+                - sideDish
+                - beverage
+            rating:
+              type: string
+              enum: 
+                - Превосходно
+                - Выше Ожидаемого
+                - Удовлетворительно
+                - Слабо
+                - Отвратительно
+                - Тролль
+            price:
+              type: number
+    AddOrderResponse:
+      type: object
+      properties:
+        orderId:
+          type: string
+          format: uuid
+          description: Уникальный идентификатор нового заказа
+        OrderStatus:
+          $ref: '#/components/schemas/OrderStatus'
+        createdAt:
+          type: string
+          format: date-time
+          description: Дата и время создания нового заказа  
+    OrderStatus:
+      type: string
+      description: Статус заказа
+      enum:
+        - Готов к оплате
+        - Оплачен
+        - Принят в производство
+        - Выполнен
+        - Выдан
+        - Отменён   
+    AddOrderRequest:
+        type: object
+        properties:
+          cartId:
+            type: string
+            format: uuid
+          OrderType:
+              $ref: '#/components/schemas/OrderType'
+        
